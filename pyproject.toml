@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yt-sheet2pdf"
+version = "0.5.0"
+description = "Extract sheet music from YouTube playalong videos into printable PDFs"
+requires-python = ">=3.10"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Ether", email = "chipseru@gmail.com"}]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Multimedia :: Graphics :: Graphics Conversion",
+]
+dependencies = [
+    "opencv-python>=4.8",
+    "numpy>=1.24",
+    "img2pdf>=0.5",
+    "Pillow>=10.0",
+    "yt-dlp>=2024.1.1",
+]
+
+[project.scripts]
+yt-sheet2pdf = "yt_sheet.cli:main"
+yt-score = "yt_score.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.optional-dependencies]
+omr = [
+    "scikit-image>=0.22",
+    "music21>=9.1",
+]
+
+[project.urls]
+Repository = "https://github.com/ether/yt-sheet2pdf"

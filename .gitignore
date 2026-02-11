@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.egg
+
+# Test artifacts (large video/image files)
+test_runs/
+*.mp4
+*.avi
+*.mkv
+*.webm
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# pytest
+.pytest_cache/
+
+# Temporary work dirs
+.pdf_compose_*/
+tmp/
+output/
+
+# Agent/tool internal data
+.sisyphus/
+skills/
+CLAUDE.md
