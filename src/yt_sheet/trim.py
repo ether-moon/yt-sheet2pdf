@@ -46,6 +46,22 @@ def trim_to_notation(
 
     _HIGH_STD_THRESHOLD = 15.0
     _MIN_BLOCK_ROWS = 8
+    # Auto-adjust trim_above_px: if the region between current trim and
+    # an extended limit contains notation-like content (ink), expand the
+    # trim to preserve it (e.g. hi-hat open markers above the staff).
+    _TRIM_ABOVE_MAX = 110
+    if staff_top > _TRIM_ABOVE_MAX and trim_above_px < _TRIM_ABOVE_MAX:
+        ext_top = max(0, staff_top - _TRIM_ABOVE_MAX)
+        std_top = max(0, staff_top - trim_above_px)
+        if ext_top < std_top:
+            ext_region = gray[ext_top:std_top, :]
+            if bg_median >= 128:
+                ink_ratio = float(np.mean(ext_region < 200))
+            else:
+                ink_ratio = float(np.mean(ext_region > 60))
+            if ink_ratio > 0.03:
+                trim_above_px = _TRIM_ABOVE_MAX
+
     y_top = max(0, staff_top - trim_above_px - pad)
 
     if bg_median >= 128 and staff_top > 20:
@@ -71,4 +87,24 @@ def trim_to_notation(
         if block_end > 0:
             y_top = block_end
 
-    return img_bgr[y_top:y_bot, :]
+    trimmed = img_bgr[y_top:y_bot, :]
+
+    # Whitespace reduction: if >15% of trimmed height is blank rows,
+    # tighten to the bounding box of actual notation content.
+    th, tw = trimmed.shape[:2]
+    if th > 20:
+        trim_gray = cv2.cvtColor(trimmed, cv2.COLOR_BGR2GRAY) if trimmed.ndim == 3 else trimmed
+        if bg_median >= 128:
+            ink_per_row = np.mean(trim_gray < 200, axis=1)
+        else:
+            ink_per_row = np.mean(trim_gray > 60, axis=1)
+        _WS_INK_TH = 0.01  # 1% of row width = "has ink"
+        ink_rows = np.where(ink_per_row > _WS_INK_TH)[0]
+        if len(ink_rows) >= 2:
+            ct = max(0, int(ink_rows[0]) - 5)
+            cb = min(th, int(ink_rows[-1]) + 6)
+            whitespace_frac = 1.0 - (cb - ct) / float(th)
+            if whitespace_frac > 0.15:
+                trimmed = trimmed[ct:cb, :]
+
+    return trimmed

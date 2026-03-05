@@ -1,0 +1,84 @@
+{
+  "acdc_back_in_black": {
+    "video_file": "AC_DC_-_Back_In_Blackㅣ드럼커버ㅣ드럼악보_Gm9EuLvQXdE.mp4",
+    "expected_pages": 26,
+    "status": "ok"
+  },
+  "gnr_sweet_child": {
+    "video_file": "Guns_N'_Roses_-_Sweet_Child_O\u2019_Mineㅣ드럼커버ㅣ드럼악보ㅣDRUM_ymlJ6FSNLgU.mp4",
+    "expected_pages": 45,
+    "status": "has_issues",
+    "notes": "첫줄 두번 반복 (+1 duplicate), 도돌이표 이슈"
+  },
+  "iron_maiden_hallowed": {
+    "video_file": "Hallowed_Be_Thy_Name_-_Iron_Maiden(아이언메이든)_Drum_Co_umHi0JyO7dU.mp4",
+    "expected_pages": 53,
+    "status": "has_issues",
+    "notes": "악보 상단 잘림(하이햇 오픈 여부 안보임), 11줄 두번 반복 (+1 duplicate)"
+  },
+  "muse_hysteria": {
+    "video_file": "Hysteria_-_Muse_(2025)_DRUM_COVER_6oz65gZa7-w.mp4",
+    "expected_pages": 22,
+    "status": "pending_video_change",
+    "notes": "현재 영상의 악보 부적절, 영상 변경 필요",
+    "new_url": "https://www.youtube.com/watch?v=nXF5qmp9OEQ"
+  },
+  "linkin_park_what_ive_done": {
+    "video_file": "Linkin_Park_-_What_I've_Doneㅣ드럼연주ㅣ드럼커버ㅣ드럼악보_3nw1Cjk4qEI.mp4",
+    "expected_pages": 25,
+    "status": "ok",
+    "notes": "마지막 한마디 빠졌지만 영상에서 매우 짧게 나왔다가 사라지므로 허용"
+  },
+  "muse_time_is_running_out": {
+    "video_file": "Muse_-_Time_Is_Running_Outㅣ드럼커버ㅣ드럼악보_TlxLaCnJVAY.mp4",
+    "expected_pages": 32,
+    "status": "has_issues",
+    "notes": "51-52, 55-56 두 줄 누락 (-2 missing). 4마디→2마디 패턴 변경 구간. 89-96 동일 패턴은 정상 추출"
+  },
+  "muse_psycho": {
+    "video_file": "Psycho_-_Muse_DRUM_COVER_sqXVP4NEd_c.mp4",
+    "expected_pages": 38,
+    "status": "has_issues",
+    "notes": "97-100마디 누락 (-1 missing, 쉬는 구간). 여백이 많은 편 — 고대비 강화로 여백 축소 검토 필요"
+  },
+  "radiohead_creep": {
+    "video_file": "Radiohead_-_Creepㅣ드럼커버ㅣ드럼악보ㅣDRUM_COVERㅣDRUM_SHEET_8HoyfZJRmk0.mp4",
+    "expected_pages": 24,
+    "status": "has_issues",
+    "notes": "첫줄 반복 (+1 duplicate), 41-44마디 반복 (+1 duplicate)"
+  },
+  "journey_separate_ways": {
+    "video_file": "Separate_Ways_-_Journey_Drum_Cover_&_Drum_score_드럼_t_YkWgXKsp4.mp4",
+    "expected_pages": 39,
+    "status": "has_issues",
+    "notes": "첫줄 누락(영상에서 2마디 진행 후 악보 등장), 전주 구간 한줄 누락(동일 패턴 3줄 중 1줄), 1절 후 한마디 필인 누락(edge case), 3:29-3:35 한줄 누락, 마지막 세줄 누락. 총 ~6줄 missing"
+  },
+  "skid_row_monkey_business": {
+    "video_file": "Skid_Row_-_Monkey_Businessㅣ드럼커버ㅣ드럼악보_rnGCgrx6MFI.mp4",
+    "expected_pages": 32,
+    "status": "has_issues",
+    "notes": "10-13마디 한줄이 4번 반복(+3 duplicates, 10마디부터 영상 시작), 72-73마디 누락 (-1 missing)"
+  },
+  "muse_stockholm_syndrome": {
+    "video_file": "Stockholm_Syndrome(스톡홀롬신드롬)_-_MUSE(뮤즈)_Drum_Cover(_aMR_jQwQ_ZQ.mp4",
+    "expected_pages": 37,
+    "status": "pending_video_change",
+    "notes": "영상의 악보 품질이 좋지 않음, 영상 변경 필요",
+    "new_url": "https://www.youtube.com/watch?v=WbLCotKjMiU"
+  },
+  "foo_fighters_the_pretender": {
+    "video_file": "The Pretender - Foo Fighters(푸 파이터스) DRUM COVER_eJzfLRwbLqA.mp4",
+    "expected_pages": 38,
+    "status": "ok"
+  },
+  "journey_dont_stop_believing": {
+    "video_file": "Don't Stop Believing - Journey(저니) Drum Cover_dar0A6JQcSY.mp4",
+    "expected_pages": 25,
+    "status": "ok"
+  },
+  "ratm_bulls_on_parade": {
+    "video_file": "Bulls On Parade - Rage Against The Machine DRUM COVER_w0ofz4ltG9k.mp4",
+    "expected_pages": 31,
+    "status": "ok"
+  }
+}

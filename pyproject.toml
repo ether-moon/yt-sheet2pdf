@@ -37,6 +37,9 @@ yt-score = "yt_score.cli:main"
 where = ["src"]
 
 [project.optional-dependencies]
+test = [
+    "pytest>=7.0",
+]
 omr = [
     "scikit-image>=0.22",
     "music21>=9.1",
@@ -44,3 +47,9 @@ omr = [
 
 [project.urls]
 Repository = "https://github.com/ether/yt-sheet2pdf"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: marks tests that process full video files (deselect with '-m not slow')",
+]

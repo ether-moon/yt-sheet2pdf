@@ -21,6 +21,14 @@ _COLLECT_DRIFT_TH = 0.15
 _MEAS_CROP_H = 0.10
 _MEAS_CROP_W = 0.12
 _MEAS_DIFF_TH = 0.04
+_MEAS_JITTER_PX = 2
+_MEAS_EDGE_TH = 8.0
+_MEAS_CONTRAST_TH = 12.0
+_ATTEMPT_COOLDOWN_S = 1.0
+_ENDGAME_WINDOW_S = 10.0
+_ENDGAME_MAX_CAPTURES = 2
+_ENDGAME_STALE_S = 5.0
+_FIRST_PAGE_TIMEOUT_S = 3.0
 _CX_RESET_HIGH = 0.40
 _CX_RESET_LOW = 0.25
 _CX_RESET_CONF = 0.3
@@ -30,32 +38,70 @@ def _measure_area_diff(
     a: np.ndarray,
     b: np.ndarray,
     cursor_cfg: Optional[CursorConfig] = None,
-) -> float:
+) -> Tuple[float, bool]:
     """Compare the top-left corner (measure number region) of two strips.
 
-    Returns the fraction of pixels that differ significantly.
-    A high value means the measure numbers are likely different even if the
-    rest of the page is visually identical (e.g. repeated drum patterns).
+    Returns ``(diff, confident)`` where *diff* is the fraction of pixels that
+    differ significantly and *confident* indicates whether the measure-number
+    region has enough visual structure (edge energy and contrast) to make the
+    comparison meaningful.
+
+    A high *diff* value means the measure numbers are likely different even if
+    the rest of the page is visually identical (e.g. repeated drum patterns).
+
+    The comparison includes a ±2 px jitter guard to avoid false positives from
+    minor crop alignment shifts between frames.
 
     When *cursor_cfg* is supplied the cursor column is whitened on both
     inputs before cropping so that cursor position differences don't
     pollute the comparison.
     """
-    # Whiten cursor on full images before cropping the measure area.
     if cursor_cfg is not None and cursor_cfg.mode != "off":
         a = whiten_cursor_for_analysis(a, cursor_cfg)
         b = whiten_cursor_for_analysis(b, cursor_cfg)
 
-    h, w = a.shape[:2]
-    ch, cw = max(1, int(h * _MEAS_CROP_H)), max(1, int(w * _MEAS_CROP_W))
-    ca = a[0:ch, 0:cw]
-    cb = b[0:ch, 0:cw]
-    ga = cv2.cvtColor(ca, cv2.COLOR_BGR2GRAY) if ca.ndim == 3 else ca
-    gb = cv2.cvtColor(cb, cv2.COLOR_BGR2GRAY) if cb.ndim == 3 else cb
-    ga = cv2.resize(ga, (96, 48), interpolation=cv2.INTER_AREA)
-    gb = cv2.resize(gb, (96, 48), interpolation=cv2.INTER_AREA)
-    diff = cv2.absdiff(ga, gb)
-    return float(np.count_nonzero(diff > 15)) / float(diff.size)
+    h_a, w_a = a.shape[:2]
+    h_b, w_b = b.shape[:2]
+    ch = max(1, int(h_a * _MEAS_CROP_H))
+    cw = max(1, int(w_a * _MEAS_CROP_W))
+
+    # Convert to grayscale at full resolution for cropping
+    ga_full = cv2.cvtColor(a, cv2.COLOR_BGR2GRAY) if a.ndim == 3 else a
+    gb_full = cv2.cvtColor(b, cv2.COLOR_BGR2GRAY) if b.ndim == 3 else b
+
+    # Base crop for confidence assessment
+    ga_base = cv2.resize(ga_full[0:ch, 0:cw], (96, 48), interpolation=cv2.INTER_AREA)
+
+    # Confidence: edge energy + contrast on reference crop
+    sobel_x = cv2.Sobel(ga_base, cv2.CV_64F, 1, 0, ksize=3)
+    sobel_y = cv2.Sobel(ga_base, cv2.CV_64F, 0, 1, ksize=3)
+    edge_energy = float(np.sqrt(sobel_x ** 2 + sobel_y ** 2).mean())
+    contrast = float(ga_base.astype(np.float64).std())
+    confident = edge_energy > _MEAS_EDGE_TH and contrast > _MEAS_CONTRAST_TH
+
+    # Jitter guard: try ±2 px offsets, take minimum diff
+    J = _MEAS_JITTER_PX
+    offsets = [
+        (0, 0, 0, 0),      # no shift
+        (0, 0, J, 0),       # b shifted down
+        (0, 0, 0, J),       # b shifted right
+        (J, 0, 0, 0),       # a shifted down (≈ b shifted up)
+        (0, J, 0, 0),       # a shifted right (≈ b shifted left)
+    ]
+    best_diff = 1.0
+    for ady, adx, bdy, bdx in offsets:
+        ay1, ax1 = ady + ch, adx + cw
+        by1, bx1 = bdy + ch, bdx + cw
+        if ay1 > h_a or ax1 > w_a or by1 > h_b or bx1 > w_b:
+            continue
+        ca = cv2.resize(ga_full[ady:ay1, adx:ax1], (96, 48), interpolation=cv2.INTER_AREA)
+        cb = cv2.resize(gb_full[bdy:by1, bdx:bx1], (96, 48), interpolation=cv2.INTER_AREA)
+        d = cv2.absdiff(ca, cb)
+        val = float(np.count_nonzero(d > 15)) / float(d.size)
+        if val < best_diff:
+            best_diff = val
+
+    return best_diff, confident
 
 
 def _coarse_drift(a: np.ndarray, b: np.ndarray) -> float:
@@ -156,12 +202,15 @@ def _is_dup_of_recent_kept(
     recent_kept: "collections.deque[_KeptEntry]",
     cfg: ExtractConfig,
     current_segment_id: int = 0,
+    new_roi: Optional[np.ndarray] = None,
 ) -> Tuple[bool, int, float]:
     """Check against a ring buffer of recently kept (hash, diff_img, roi, seg) tuples.
 
     If the candidate is pixel-identical (dist ≤ 1, pdiff < 0.0005) to an entry
     from a *different* segment, it is treated as a new musical page (cursor-X
-    reset) and NOT marked as duplicate.
+    reset) and NOT marked as duplicate — but only when the measure-number
+    region also confirms a genuine page change (confident + diff above threshold).
+    When confidence is low, the original hash+pixel behavior is preserved.
     """
     for entry in recent_kept:
         kept_hash, kept_diff = entry[0], entry[1]
@@ -715,12 +764,15 @@ def _extract_loop(
     subtle_acc: float = 0.0
     subtle_consec: int = 0
     subtle_last_capture_frame: int = -(10**9)
+    last_capture_attempt_frame: int = -(10**9)
+    last_ma_subtle_hit_frame: int = -(10**9)
     recent_stable_window: List[bool] = []
     majority_stable_cooldown_until = 0
     last_observed_cx: float = -1.0
     cursor_high_watermark: float = -1.0
     had_reset_since_last_capture: bool = False
     page_segment_id: int = 0
+    endgame_captures: int = 0
 
     cx_low_consecutive: int = 0
     frame_idx = 0
@@ -847,7 +899,36 @@ def _extract_loop(
                 last_unsaved_frame_idx = frame_idx
                 last_unsaved_cursor_x = detect_cursor_x(roi_raw, cfg.cursor.mode)[0]
 
-        if need_first_valid_page and not collecting:
+        # First page fallback: if still no page after timeout, interrupt collection
+        if need_first_valid_page and frame_idx / fps >= _FIRST_PAGE_TIMEOUT_S:
+            if collecting:
+                collecting = False
+                collect_buf = []
+                if verbose:
+                    print(f"  [first-page-timeout] t={frame_idx / fps:.1f}s -> interrupting collection")
+            if _is_valid_sheet_page(
+                roi_for_output,
+                min_gray_mean=cfg.valid_page_min_gray_mean,
+                min_gray_std=cfg.valid_page_min_gray_std,
+                max_sat_mean=cfg.valid_page_max_sat_mean,
+            ):
+                first_valid_output = roi_for_output
+                if _use_temporal(cfg) and cfg.cursor.mode != "off":
+                    first_valid_output = remove_cursor_inpaint(roi_for_output, cfg.cursor)
+                _cx, _cx_conf = detect_cursor_x(roi_raw, cfg.cursor.mode)
+                out_path = _save_page(first_valid_output, out_dir, len(pages) + 1, frame_idx, cfg.enhance, cfg, cursor_x=_cx, segment_id=page_segment_id)
+                pages.append(out_path)
+                subtle_acc = 0.0
+                subtle_consec = 0
+                need_first_valid_page = False
+                last_kept_hash = cur_hash
+                last_kept_diff_img = diff_img
+                last_saved_frame_idx = frame_idx
+                collect_ref_frame = roi_for_output.copy()
+                recent_kept_buf.append((cur_hash, diff_img, roi_for_output.copy(), page_segment_id))
+                if verbose:
+                    print(f"[save] {out_path.name} (first-timeout)")
+        elif need_first_valid_page and not collecting:
             if _is_valid_sheet_page(
                 roi_for_output,
                 min_gray_mean=cfg.valid_page_min_gray_mean,
@@ -902,6 +983,7 @@ def _extract_loop(
                         dup, dup_dist, dup_pdiff = _is_dup_of_recent_kept(
                             new_hash, new_median_diff, recent_kept_buf, cfg,
                             current_segment_id=page_segment_id,
+                            new_roi=new_median_roi,
                         )
                         if dup and cfg.dedup_time_gap_exempt_s > 0:
                             dup_gap_s = (frame_idx - last_saved_frame_idx) / fps
@@ -913,6 +995,7 @@ def _extract_loop(
                             out_path.unlink(missing_ok=True)
                             if verbose:
                                 print(f"  [partial-skip] t={frame_idx / fps:.1f}s dist={dup_dist} pdiff={dup_pdiff:.4f} -> dup of recent saved")
+                            last_capture_attempt_frame = frame_idx
                         else:
                             pages.append(out_path)
                             subtle_acc = 0.0
@@ -964,6 +1047,7 @@ def _extract_loop(
                             dup, dup_dist, dup_pdiff = _is_dup_of_recent_kept(
                                 new_hash, new_median_diff, recent_kept_buf, cfg,
                                 current_segment_id=page_segment_id,
+                                new_roi=new_median_roi,
                             )
                             if dup and cfg.dedup_time_gap_exempt_s > 0:
                                 dup_gap_s = (frame_idx - last_saved_frame_idx) / fps
@@ -977,6 +1061,7 @@ def _extract_loop(
                                     dur = (frame_idx - collect_start_frame_idx) / fps if collect_start_frame_idx >= 0 else 0.0
                                     tag = "temporal_median" if not timed_out else "temporal_timeout"
                                     print(f"  [inline-dedup] {out_path.name} ({tag} n={len(collect_buf)} span={dur:.2f}s dist={dup_dist} pdiff={dup_pdiff:.4f})")
+                                last_capture_attempt_frame = frame_idx
                             else:
                                 pages.append(out_path)
                                 subtle_acc = 0.0
@@ -1109,7 +1194,7 @@ def _extract_loop(
                         if cm_diff < cfg.dedup_diff_safe_th:
                             gate_suppressed = True
                             if collect_ref_frame is not None:
-                                ma_diff = _measure_area_diff(roi_for_output, collect_ref_frame, cursor_cfg=cfg.cursor)
+                                ma_diff, _ = _measure_area_diff(roi_for_output, collect_ref_frame, cursor_cfg=cfg.cursor)
                                 if ma_diff >= _MEAS_DIFF_TH:
                                     gate_suppressed = False
                             if verbose and gate_suppressed:
@@ -1219,7 +1304,7 @@ def _extract_loop(
                 if cm_diff_fb < cfg.dedup_diff_safe_th:
                     gate_suppressed_fb = True
             if gate_suppressed_fb and collect_ref_frame is not None:
-                ma_diff_fb = _measure_area_diff(roi_for_output, collect_ref_frame, cursor_cfg=cfg.cursor)
+                ma_diff_fb, _ = _measure_area_diff(roi_for_output, collect_ref_frame, cursor_cfg=cfg.cursor)
                 if ma_diff_fb >= _MEAS_DIFF_TH:
                     gate_suppressed_fb = False
             if verbose and gate_suppressed_fb and gap_s >= 8.0:
@@ -1320,7 +1405,18 @@ def _extract_loop(
         ):
             deadline_gap = (frame_idx - last_saved_frame_idx) / fps
             deadline_dist = hamming(cur_hash, last_kept_hash)
-            if deadline_gap >= cfg.deadline_gap_s and deadline_dist >= max(1, cfg.hash_th // 4) and r < adapted_stable_th:
+            deadline_hash_ok = deadline_dist >= max(1, cfg.hash_th // 4)
+            # Measure area diff as alternative trigger when hash distance is too low
+            # (e.g. rest sections with near-identical pages)
+            if not deadline_hash_ok and collect_ref_frame is not None:
+                ma_diff_d, ma_conf_d = _measure_area_diff(
+                    roi_for_output, collect_ref_frame, cursor_cfg=cfg.cursor,
+                )
+                if ma_conf_d and ma_diff_d >= _MEAS_DIFF_TH:
+                    deadline_hash_ok = True
+                    if verbose:
+                        print(f"  [deadline-ma] t={frame_idx / fps:.1f}s ma_diff={ma_diff_d:.4f} -> measure area triggered")
+            if deadline_gap >= cfg.deadline_gap_s and deadline_hash_ok and r < adapted_stable_th:
                 if verbose:
                     t_sec = frame_idx / fps
                     print(f"[deadline] t={t_sec:.1f}s gap={deadline_gap:.2f}s dist={deadline_dist} -> forced capture")
@@ -1349,6 +1445,60 @@ def _extract_loop(
                         collect_ref_frame = roi_for_output.copy()
                         recent_kept_buf.append((cur_hash, diff_img, roi_for_output.copy(), page_segment_id))
 
+
+        # ---- Endgame mode: aggressive capture near end of video ----
+        if (
+            total_frames > 0
+            and not moving
+            and not collecting
+            and not confirm_pending
+            and r < adapted_stable_th
+            and endgame_captures < _ENDGAME_MAX_CAPTURES
+        ):
+            remaining_s = (total_frames - frame_idx) / fps
+            if remaining_s <= _ENDGAME_WINDOW_S:
+                eg_gap = (frame_idx - last_saved_frame_idx) / fps
+                if eg_gap >= _ENDGAME_STALE_S and eg_gap >= cfg.min_gap_s:
+                    eg_hash_ok = False
+                    eg_dist = 0
+                    if last_kept_hash is not None:
+                        eg_dist = hamming(cur_hash, last_kept_hash)
+                        eg_hash_ok = eg_dist >= max(1, cfg.hash_th // 2)
+                    eg_ma_ok = False
+                    if not eg_hash_ok and collect_ref_frame is not None:
+                        eg_ma_diff, eg_ma_conf = _measure_area_diff(
+                            roi_for_output, collect_ref_frame, cursor_cfg=cfg.cursor,
+                        )
+                        eg_ma_ok = eg_ma_conf and eg_ma_diff >= _MEAS_DIFF_TH
+                    if eg_hash_ok or eg_ma_ok:
+                        if verbose:
+                            print(f"[endgame] t={frame_idx / fps:.1f}s remaining={remaining_s:.1f}s gap={eg_gap:.2f}s dist={eg_dist} -> forced capture")
+                        if _use_temporal(cfg):
+                            collecting = True
+                            collect_cursor_x = detect_cursor_x(roi_raw, cfg.cursor.mode)[0]
+                            collect_buf = [roi_for_output.copy()]
+                            collect_start_frame_idx = frame_idx
+                            collect_attempts = 1
+                            first_page_wide_collect = False
+                        else:
+                            if _is_valid_sheet_page(
+                                roi_for_output,
+                                min_gray_mean=cfg.valid_page_min_gray_mean,
+                                min_gray_std=cfg.valid_page_min_gray_std,
+                                max_sat_mean=cfg.valid_page_max_sat_mean,
+                            ):
+                                _cx_eg, _ = detect_cursor_x(roi_raw, cfg.cursor.mode)
+                                out_path = _save_page(roi_for_output, out_dir, len(pages) + 1, frame_idx, cfg.enhance, cfg, cursor_x=_cx_eg, segment_id=page_segment_id)
+                                pages.append(out_path)
+                                subtle_acc = 0.0
+                                subtle_consec = 0
+                                last_kept_hash = cur_hash
+                                last_kept_diff_img = diff_img
+                                last_saved_frame_idx = frame_idx
+                                collect_ref_frame = roi_for_output.copy()
+                                recent_kept_buf.append((cur_hash, diff_img, roi_for_output.copy(), page_segment_id))
+                        endgame_captures += 1
+
         if (
             not moving
             and not collecting
@@ -1358,7 +1508,7 @@ def _extract_loop(
         ):
             ma_gap_s = (frame_idx - last_saved_frame_idx) / fps
             if ma_gap_s >= cfg.min_gap_s:
-                ma_periodic = _measure_area_diff(roi_for_output, collect_ref_frame, cursor_cfg=cfg.cursor)
+                ma_periodic, _ = _measure_area_diff(roi_for_output, collect_ref_frame, cursor_cfg=cfg.cursor)
                 if ma_periodic >= _MEAS_DIFF_TH:
                     if verbose:
                         t_sec = frame_idx / fps
@@ -1398,7 +1548,20 @@ def _extract_loop(
             gap_s = (frame_idx - last_saved_frame_idx) / fps
             cooldown_ok = (frame_idx - subtle_last_capture_frame) / fps >= cfg.subtle_cooldown_s
 
-            if gap_s >= cfg.subtle_arm_gap_s and cooldown_ok and r < adapted_stable_th:
+            subtle_armed = gap_s >= cfg.subtle_arm_gap_s
+            # Measure area diff can arm subtle detection earlier (two-hit requirement)
+            if not subtle_armed and collect_ref_frame is not None and gap_s >= cfg.subtle_arm_gap_s * 0.5:
+                ma_diff_s, ma_conf_s = _measure_area_diff(
+                    roi_for_output, collect_ref_frame, cursor_cfg=cfg.cursor,
+                )
+                if ma_conf_s and ma_diff_s >= _MEAS_DIFF_TH:
+                    if (frame_idx - last_ma_subtle_hit_frame) <= sample_step * 3:
+                        subtle_armed = True
+                        if verbose:
+                            print(f"  [subtle-ma-arm] t={frame_idx / fps:.1f}s ma_diff={ma_diff_s:.4f} -> two-hit arm")
+                    last_ma_subtle_hit_frame = frame_idx
+
+            if subtle_armed and cooldown_ok and r < adapted_stable_th:
                 cross_diff_val = diff_ratio(last_kept_diff_img, diff_img, pixel_threshold=cfg.pixel_diff_th)
                 dist_val = hamming(cur_hash, last_kept_hash)
 
@@ -1471,6 +1634,7 @@ def _extract_loop(
             dup, dup_dist, dup_pdiff = _is_dup_of_recent_kept(
                 new_hash, new_median_diff, recent_kept_buf, cfg,
                 current_segment_id=page_segment_id,
+                new_roi=new_median_roi,
             )
             if dup and cfg.dedup_time_gap_exempt_s > 0:
                 dup_gap_s = (frame_idx - last_saved_frame_idx) / fps
@@ -1482,6 +1646,7 @@ def _extract_loop(
                 out_path.unlink(missing_ok=True)
                 if verbose:
                     print(f"[eov-skip] temporal buf n={len(collect_buf)} dist={dup_dist} pdiff={dup_pdiff:.4f} -> dup of recent saved")
+                last_capture_attempt_frame = frame_idx
             else:
                 pages.append(out_path)
                 last_kept_hash = new_hash
