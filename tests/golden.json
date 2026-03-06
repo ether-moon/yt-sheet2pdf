@@ -1,58 +1,79 @@
 {
   "acdc_back_in_black": {
     "video_file": "AC_DC_-_Back_In_Blackㅣ드럼커버ㅣ드럼악보_Gm9EuLvQXdE.mp4",
-    "expected_pages": 26
+    "expected_pages": 26,
+    "status": "ok"
   },
   "gnr_sweet_child": {
     "video_file": "Guns_N'_Roses_-_Sweet_Child_O’_Mineㅣ드럼커버ㅣ드럼악보ㅣDRUM_ymlJ6FSNLgU.mp4",
-    "expected_pages": 45
+    "expected_pages": 45,
+    "status": "has_issues",
+    "notes": "+1 duplicate 추정 (이전 기록, 재검증 필요)"
   },
   "iron_maiden_hallowed": {
     "video_file": "Hallowed_Be_Thy_Name_-_Iron_Maiden(아이언메이든)_Drum_Co_umHi0JyO7dU.mp4",
-    "expected_pages": 54
+    "expected_pages": 54,
+    "status": "has_issues",
+    "notes": "+1 duplicate 추정 (이전 기록, 53→54 변경 후 재검증 필요)"
   },
   "muse_hysteria": {
     "video_file": "Hysteria_-_Muse_(2025)_DRUM_COVER_6oz65gZa7-w.mp4",
-    "expected_pages": 25
+    "expected_pages": 25,
+    "status": "ok"
   },
   "linkin_park_what_ive_done": {
     "video_file": "Linkin_Park_-_What_I've_Doneㅣ드럼연주ㅣ드럼커버ㅣ드럼악보_3nw1Cjk4qEI.mp4",
-    "expected_pages": 25
+    "expected_pages": 25,
+    "status": "ok"
   },
   "muse_time_is_running_out": {
     "video_file": "Muse_-_Time_Is_Running_Outㅣ드럼커버ㅣ드럼악보_TlxLaCnJVAY.mp4",
-    "expected_pages": 42
+    "expected_pages": 42,
+    "status": "ok"
   },
   "muse_psycho": {
     "video_file": "Psycho_-_Muse_DRUM_COVER_sqXVP4NEd_c.mp4",
-    "expected_pages": 39
+    "expected_pages": 39,
+    "status": "ok"
   },
   "radiohead_creep": {
     "video_file": "Radiohead_-_Creepㅣ드럼커버ㅣ드럼악보ㅣDRUM_COVERㅣDRUM_SHEET_8HoyfZJRmk0.mp4",
-    "expected_pages": 24
+    "expected_pages": 24,
+    "status": "has_issues",
+    "notes": "+2 duplicates 확인 (page_0002 t=12.0s, page_0013 t=116.4s, time_gap_exempt)"
   },
   "journey_separate_ways": {
     "video_file": "Separate_Ways_-_Journey_Drum_Cover_&_Drum_score_드럼_t_YkWgXKsp4.mp4",
-    "expected_pages": 39
+    "expected_pages": 39,
+    "status": "ok",
+    "notes": "영상 끝 미추출 페이지는 비악보 콘텐츠(크레딧)로 확인, 정상 동작"
   },
   "skid_row_monkey_business": {
     "video_file": "Skid_Row_-_Monkey_Businessㅣ드럼커버ㅣ드럼악보_rnGCgrx6MFI.mp4",
-    "expected_pages": 35
+    "expected_pages": 35,
+    "status": "has_issues",
+    "notes": "+3 duplicates 추정 (이전 기록, 32→35 변경 후 재검증 필요)"
   },
   "muse_stockholm_syndrome": {
     "video_file": "Stockholm_Syndrome(스톡홀롬신드롬)_-_MUSE(뮤즈)_Drum_Cover(_aMR_jQwQ_ZQ.mp4",
-    "expected_pages": 39
+    "expected_pages": 39,
+    "status": "ok"
   },
   "foo_fighters_the_pretender": {
     "video_file": "The Pretender - Foo Fighters(푸 파이터스) DRUM COVER_eJzfLRwbLqA.mp4",
-    "expected_pages": 38
+    "expected_pages": 38,
+    "status": "ok"
   },
   "journey_dont_stop_believing": {
     "video_file": "Don't Stop Believing - Journey(저니) Drum Cover_dar0A6JQcSY.mp4",
-    "expected_pages": 23
+    "expected_pages": 23,
+    "status": "has_issues",
+    "notes": "+1 duplicate 확인 (page 1=2 동일), 곡 완전(마디 1-96, 종지선 확인)"
   },
   "ratm_bulls_on_parade": {
     "video_file": "Bulls On Parade - Rage Against The Machine DRUM COVER_w0ofz4ltG9k.mp4",
-    "expected_pages": 23
+    "expected_pages": 23,
+    "status": "ok",
+    "notes": "곡 완전(마디 1-86, 종지선 확인). 이전 31→23은 중복 제거 결과"
   }
 }

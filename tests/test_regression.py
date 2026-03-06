@@ -93,6 +93,12 @@ _PENDING_PARAMS = [
     if spec.get("status") == "pending_video_change"
 ]
 
+_HAS_ISSUES_IDS = frozenset(
+    song_id
+    for song_id, spec in GOLDEN_DATA.items()
+    if spec.get("status") == "has_issues"
+)
+
 
 @pytest.mark.slow
 @pytest.mark.parametrize("song_id,spec", _SONG_PARAMS)
@@ -131,6 +137,19 @@ def test_pending_video_change(song_id: str, spec: dict) -> None:
     pytest.skip(
         f"[{song_id}] Pending video change → {new_url}. "
         f"Notes: {spec.get('notes', '')}"
+    )
+
+
+@pytest.mark.slow
+def test_has_issues_notes_present() -> None:
+    """Every has_issues song must document its known problems in notes."""
+    missing = [
+        sid for sid in _HAS_ISSUES_IDS
+        if not GOLDEN_DATA[sid].get("notes")
+    ]
+    assert not missing, (
+        f"has_issues songs without notes: {missing}. "
+        f"Add a 'notes' field describing the known quality issue."
     )
 
 
