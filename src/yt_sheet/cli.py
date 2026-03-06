@@ -91,7 +91,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--auto-crop-pad-top", type=float, default=1.7, help="auto-crop: top padding multiplier for staff bbox height. Default 1.7")
     p.add_argument("--auto-crop-pad-bottom", type=float, default=1.2, help="auto-crop: bottom padding multiplier for staff bbox height. Default 1.2")
 
-    p.add_argument("--trim-above", type=int, default=70, help="Max pixels to keep above staff (post-processing trim). Default 70")
+    p.add_argument("--trim-above", type=int, default=90, help="Max pixels to keep above staff (post-processing trim). Default 90")
     p.add_argument("--trim-below", type=int, default=80, help="Max pixels to keep below staff (post-processing trim). Default 80")
     p.add_argument("--trim-pad", type=int, default=0, help="Additional padding at staff boundaries (post-processing trim). Default 0")
     p.add_argument("--no-trim", action="store_true", help="Disable post-processing trim")

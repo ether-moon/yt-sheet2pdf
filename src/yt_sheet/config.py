@@ -70,9 +70,9 @@ class ExtractConfig:
     scroll_auto_moving_ratio: float = 0.8
     scroll_motion_th: float = 0.06
     subtle_cross_diff_min: float = 0.016
-    subtle_acc_th: float = 0.050
+    subtle_acc_th: float = 0.035
     subtle_consec_min: int = 3
-    subtle_arm_gap_s: float = 6.0
+    subtle_arm_gap_s: float = 3.0
     subtle_cooldown_s: float = 2.0
     deadline_gap_s: float = 8.0
     dedup_time_gap_exempt_s: float = 8.0

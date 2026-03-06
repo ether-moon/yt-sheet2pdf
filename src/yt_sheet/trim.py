@@ -49,7 +49,7 @@ def trim_to_notation(
     # Auto-adjust trim_above_px: if the region between current trim and
     # an extended limit contains notation-like content (ink), expand the
     # trim to preserve it (e.g. hi-hat open markers above the staff).
-    _TRIM_ABOVE_MAX = 110
+    _TRIM_ABOVE_MAX = 130
     if staff_top > _TRIM_ABOVE_MAX and trim_above_px < _TRIM_ABOVE_MAX:
         ext_top = max(0, staff_top - _TRIM_ABOVE_MAX)
         std_top = max(0, staff_top - trim_above_px)
@@ -59,7 +59,7 @@ def trim_to_notation(
                 ink_ratio = float(np.mean(ext_region < 200))
             else:
                 ink_ratio = float(np.mean(ext_region > 60))
-            if ink_ratio > 0.03:
+            if ink_ratio > 0.015:
                 trim_above_px = _TRIM_ABOVE_MAX
 
     y_top = max(0, staff_top - trim_above_px - pad)

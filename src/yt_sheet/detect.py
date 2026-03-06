@@ -20,10 +20,10 @@ _NO_BAND = IgnoreBand(top=0.0, bottom=0.0, left=0.0, right=0.0)
 _COLLECT_DRIFT_TH = 0.15
 _MEAS_CROP_H = 0.10
 _MEAS_CROP_W = 0.12
-_MEAS_DIFF_TH = 0.04
+_MEAS_DIFF_TH = 0.025
 _MEAS_JITTER_PX = 2
-_MEAS_EDGE_TH = 8.0
-_MEAS_CONTRAST_TH = 12.0
+_MEAS_EDGE_TH = 5.0
+_MEAS_CONTRAST_TH = 8.0
 _ATTEMPT_COOLDOWN_S = 1.0
 _ENDGAME_WINDOW_S = 10.0
 _ENDGAME_MAX_CAPTURES = 2
@@ -206,11 +206,11 @@ def _is_dup_of_recent_kept(
 ) -> Tuple[bool, int, float]:
     """Check against a ring buffer of recently kept (hash, diff_img, roi, seg) tuples.
 
-    If the candidate is pixel-identical (dist ≤ 1, pdiff < 0.0005) to an entry
+    If the candidate is pixel-identical (dist ≤ 2, pdiff < 0.002) to an entry
     from a *different* segment, it is treated as a new musical page (cursor-X
-    reset) and NOT marked as duplicate — but only when the measure-number
-    region also confirms a genuine page change (confident + diff above threshold).
-    When confidence is low, the original hash+pixel behavior is preserved.
+    reset) and NOT marked as duplicate.
+
+    Returns ``(is_dup, dist, pdiff)``.
     """
     for entry in recent_kept:
         kept_hash, kept_diff = entry[0], entry[1]
@@ -277,7 +277,7 @@ def dedup_pages(
         pixel_r = 1.0
 
         cur_seg = _parse_segment_id(p)
-        for ki in range(len(kept) - 1, max(-1, len(kept) - 3), -1):
+        for ki in range(len(kept) - 1, max(-1, len(kept) - 9), -1):
             if ki < 0:
                 break
             if _parse_segment_id(kept[ki]) != cur_seg:
@@ -1567,7 +1567,7 @@ def _extract_loop(
 
                 if cross_diff_val >= cfg.subtle_cross_diff_min:
                     subtle_consec += 1
-                    subtle_acc += max(0.0, cross_diff_val - 0.012)
+                    subtle_acc += max(0.0, cross_diff_val - 0.010)
                 else:
                     subtle_consec = 0
                     subtle_acc = 0.0
