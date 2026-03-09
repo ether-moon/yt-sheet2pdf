@@ -8,7 +8,7 @@ import numpy as np
 
 def trim_to_notation(
     img_bgr: np.ndarray,
-    trim_above_px: int = 70,
+    trim_above_px: int = 90,
     trim_below_px: int = 80,
     pad: int = 0,
     staff_top_hint: Optional[int] = None,

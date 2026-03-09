@@ -56,7 +56,7 @@ class ExtractConfig:
     valid_page_min_gray_mean: float = 20.0
     valid_page_min_gray_std: float = 10.0
     valid_page_max_sat_mean: float = 100.0
-    trim_above_px: int = 70
+    trim_above_px: int = 90
     trim_below_px: int = 80
     trim_pad: int = 0
     trim_enabled: bool = True

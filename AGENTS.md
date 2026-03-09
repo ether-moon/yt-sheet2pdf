@@ -40,7 +40,7 @@ Guidance for coding agents working in this repository.
 - After changes:
   - run `python -m compileall src`
   - run `pytest` (fast unit tests only)
-  - run `pytest -m slow` to verify extraction quality across 11 regression songs
+  - run `pytest -m slow` to verify extraction quality across 14 regression songs
     - requires cached videos in `tmp/cache/` (not in version control)
     - each song asserts exact page count against `tests/golden.json`
     - if page count intentionally changed: `python tests/collect_baselines.py --save`
